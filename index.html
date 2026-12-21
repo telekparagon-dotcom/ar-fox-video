@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>AR Лис — Видео-режим</title>
+
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+
+  <style>
+    body { margin: 0; overflow: hidden; font-family: sans-serif; }
+    .controls {
+      position: fixed;
+      bottom: 24px;
+      left: 0;
+      right: 0;
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      z-index: 999;
+      padding: 0 12px;
+    }
+    .btn {
+      padding: 12px 16px;
+      font-size: 15px;
+      font-weight: bold;
+      color: #fff;
+      background: rgba(15, 23, 42, 0.85);
+      border: 2px solid #38bdf8;
+      border-radius: 12px;
+      backdrop-filter: blur(6px);
+      cursor: pointer;
+    }
+    .btn.active, .btn:active {
+      background: #38bdf8;
+      color: #0f172a;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Кнопки управления видео -->
+  <div class="controls">
+    <button class="btn active" id="btn-idle" onclick="playVideo('idle')">Покой</button>
+    <button class="btn" id="btn-attack" onclick="playVideo('attack')">Удар</button>
+    <button class="btn" id="btn-laugh" onclick="playVideo('laugh')">Смех</button>
+    <button class="btn" id="btn-burpee" onclick="playVideo('burpee')">Бёрпи</button>
+  </div>
+
+  <a-scene
+    mindar-image="imageTargetSrc: ./targets.mind; filterMinCF: 0.0001; filterBeta: 0.001;"
+    color-space="sRGB"
+    renderer="colorManagement: true;"
+    vr-mode-ui="enabled: false"
+    device-orientation-permission-ui="enabled: false">
+
+    <!-- Предзагрузка видеофайлов -->
+    <a-assets timeout="10000">
+      <video id="vid-idle"   src="./idle.mp4"   loop muted playsinline webkit-playsinline preload="auto" crossorigin="anonymous"></video>
+      <video id="vid-attack" src="./attack.mp4" muted playsinline webkit-playsinline preload="auto" crossorigin="anonymous"></video>
+      <video id="vid-laugh"  src="./laugh.mp4"  muted playsinline webkit-playsinline preload="auto" crossorigin="anonymous"></video>
+      <video id="vid-burpee" src="./burpee.mp4" muted playsinline webkit-playsinline preload="auto" crossorigin="anonymous"></video>
+    </a-assets>
+
+    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+
+    <a-entity id="target-entity" mindar-image-target="targetIndex: 0">
+      <!-- Видео-экран над карточкой (подгони width / height под пропорции своих роликов) -->
+      <a-video
+        id="ar-video"
+        src="#vid-idle"
+        position="0 0 0.02"
+        width="1"
+        height="1.5"
+        material="shader: flat; side: double;">
+      </a-video>
+    </a-entity>
+  </a-scene>
+
+  <script>
+    const VIDEOS = {
+      idle:   document.getElementById('vid-idle'),
+      attack: document.getElementById('vid-attack'),
+      laugh:  document.getElementById('vid-laugh'),
+      burpee: document.getElementById('vid-burpee')
+    };
+
+    const arVideoEl = document.getElementById('ar-video');
+    const targetEl  = document.getElementById('target-entity');
+    let currentKey  = 'idle';
+    let soundUnlocked = false;
+
+    // При нахождении карточки — автоматически запускаем текущее видео
+    targetEl.addEventListener('targetFound', () => {
+      const v = VIDEOS[currentKey];
+      if (v) v.play().catch(() => {});
+    });
+
+    // При потере карточки — ставим на паузу, чтобы не грузить телефон
+    targetEl.addEventListener('targetLost', () => {
+      Object.values(VIDEOS).forEach(v => v.pause());
+    });
+
+    // Автовозврат в режим "Покой" после окончания действия
+    ['attack', 'laugh', 'burpee'].forEach(key => {
+      VIDEOS[key].addEventListener('ended', () => {
+        if (currentKey === key) {
+          playVideo('idle');
+        }
+      });
+    });
+
+    function playVideo(name) {
+      if (!VIDEOS[name]) return;
+// Разблокируем звук после первого нажатия пользователя на любую кнопку
+      if (!soundUnlocked) {
+        soundUnlocked = true;
+        Object.values(VIDEOS).forEach(v => v.muted = false);
+      }
+
+      // Останавливаем и сбрасываем предыдущее видео
+      Object.keys(VIDEOS).forEach(key => {
+        if (key !== name) {
+          VIDEOS[key].pause();
+          VIDEOS[key].currentTime = 0;
+        }
+      });
+
+      currentKey = name;
+      const nextVid = VIDEOS[name];
+      nextVid.currentTime = 0;
+
+      // Меняем источник текстуры на экране над карточкой и запускаем
+      arVideoEl.setAttribute('src', '#vid-' + name);
+      nextVid.play().catch(() => {
+        // Запасной вариант, если браузер всё же заблокировал автоплей со звуком
+        nextVid.muted = true;
+        nextVid.play().catch(() => {});
+      });
+
+      // Подсвечиваем активную кнопку
+      document.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+      const activeBtn = document.getElementById('btn-' + name);
+      if (activeBtn) activeBtn.classList.add('active');
+    }
+  </script>
+
+</body>
+</html>
