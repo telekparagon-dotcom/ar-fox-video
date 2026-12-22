@@ -1,213 +1,236 @@
 <!DOCTYPE html>
 <html lang="ru">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
-  <title>AR Лис — Видео</title>
-  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/mind-ar@1.2.5/dist/mindar-image-aframe.prod.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AR Маскот</title>
   <style>
-    html, body {
+    * {
+      box-sizing: border-box;
       margin: 0;
       padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #000;
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    }
-    .a-enter-vr,
-    .a-enter-ar {
-      display: none !important;
     }
 
-    /* Полноэкранный плеер после распознавания карточки */
-    #player-overlay {
-      position: fixed;
-      inset: 0;
-      background: #000;
-      z-index: 20;
-      display: none;
-      align-items: center;
-      justify-content: center;
-    }
-    #player-overlay.open {
+    body {
+      background-color: #000;
+      color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
       display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      position: relative;
     }
-    #player-overlay video {
+
+    .stage {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    video {
       position: absolute;
       width: 100%;
       height: 100%;
       object-fit: contain;
-      display: none;
-    }
-    #player-overlay video.active {
-      display: block;
-    }
-
-    /* Крестик закрытия в правом верхнем углу */
-    #close-btn {
-      position: fixed;
-      top: 18px;
-      right: 18px;
-      width: 42px;
-      height: 42px;
-      border-radius: 50%;
-      border: none;
-      background: rgba(0, 0, 0, 0.55);
-      color: #fff;
-      font-size: 22px;
-      line-height: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      z-index: 30;
-      backdrop-filter: blur(6px);
-    }
-    #close-btn:active {
-      transform: scale(0.92);
+      background: #000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.15s ease;
     }
 
-    /* Панель кнопок */
+    video.active {
+      opacity: 1;
+      z-index: 2;
+    }
+
     .controls {
       position: fixed;
       bottom: 24px;
       left: 50%;
       transform: translateX(-50%);
+      z-index: 10;
       display: flex;
-      gap: 8px;
-      z-index: 30;
-      padding: 8px 10px;
-      background: rgba(0, 0, 0, 0.55);
-      backdrop-filter: blur(8px);
-      border-radius: 16px;
-      max-width: 95vw;
-      box-sizing: border-box;
+      gap: 12px;
+      padding: 10px 14px;
+      background: rgba(20, 20, 20, 0.72);
+      backdrop-filter: blur(10px);
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
     }
-    .btn {
-      padding: 9px 11px;
+
+    button {
+      background: #ffffff;
+      color: #111111;
       border: none;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.9);
-      color: #111;
-      font-size: 13px;
+      border-radius: 999px;
+      padding: 10px 18px;
+      font-size: 15px;
       font-weight: 600;
       cursor: pointer;
       white-space: nowrap;
-      transition: transform 0.1s, background 0.2s, color 0.2s;
+      transition: transform 0.1s ease, background 0.2s ease, opacity 0.2s ease;
     }
-    .btn:active {
+
+    button:active {
       transform: scale(0.95);
     }
-    .btn.active {
-      background: #2563eb;
-      color: #fff;
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: default;
+    }
+
+    .badge {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 10;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      padding: 6px 12px;
+      font-size: 13px;
+      color: rgba(255, 255, 255, 0.85);
+    }
+
+    .error-box {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 20;
+      background: rgba(40, 0, 0, 0.9);
+      border: 1px solid #ff5c5c;
+      border-radius: 14px;
+      padding: 18px 22px;
+      text-align: center;
+      max-width: 88vw;
+      display: none;
     }
   </style>
 </head>
 <body>
-  <!-- AR-сцена для сканирования карточки -->
-  <a-scene
-    mindar-image="imageTargetSrc: ./targets.mind;"
-    color-space="sRGB"
-    renderer="colorManagement: true, physicallyCorrectLights"
-    vr-mode-ui="enabled: false"
-    device-orientation-permission-ui="enabled: false"
-  >
-    <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
-    <a-entity mindar-image-target="targetIndex: 0" id="target"></a-entity>
-  </a-scene>
 
-  <!-- Полноэкранный режим с видео, крестиком и кнопками -->
-  <div id="player-overlay">
-    <button id="close-btn" aria-label="Закрыть">✕</button>
+  <div class="badge" id="mascotBadge">Загрузка...</div>
 
-    <video id="vid-idle" class="active" src="./1idle.mp4" loop muted playsinline webkit-playsinline preload="auto"></video>
-    <video id="vid-hi" src="./2loop.mp4" muted playsinline webkit-playsinline preload="auto"></video>
-    <video id="vid-67" src="./3%206-7.mp4" muted playsinline webkit-playsinline preload="auto"></video>
-    <video id="vid-colt" src="./4%20colt.mp4" muted playsinline webkit-playsinline preload="auto"></video>
-
-    <div class="controls">
-      <button class="btn active" data-target="idle">Начало</button>
-      <button class="btn" data-target="hi">Привет</button>
-      <button class="btn" data-target="67">6-7</button>
-      <button class="btn" data-target="colt">Кольт</button>
-    </div>
+  <div class="stage">
+    <video id="vidIdle" class="active" autoplay loop muted playsinline preload="auto"></video>
+    <video id="vidAction" muted playsinline preload="auto"></video>
   </div>
 
-  <script>
-    const overlay = document.getElementById('player-overlay');
-    const closeBtn = document.getElementById('close-btn');
-    const target = document.getElementById('target');
-    const buttons = document.querySelectorAll('.btn');
+  <div class="controls" id="controls">
+    <!-- Кнопки генерируются автоматически из конфига -->
+  </div>
 
-    const videos = {
-      idle: document.getElementById('vid-idle'),
-      hi: document.getElementById('vid-hi'),
-      '67': document.getElementById('vid-67'),
-      colt: document.getElementById('vid-colt')
+  <div class="error-box" id="errorBox"></div>
+
+  <script>
+    // Настройки маскотов: ключ = название папки на GitHub
+    const MASCOTS = {
+      niki: {
+        title: "Ники",
+        idle: "idle.mp4",
+        actions: [
+          { label: "Привет", file: "wave.mp4" },
+          { label: "Показать лист", file: "paper.mp4" }
+        ]
+      },
+      fox: {
+        title: "Лис",
+        idle: "idle.mp4",
+        actions: [
+          { label: "Привет", file: "wave.mp4" },
+          { label: "Жест 2", file: "paper.mp4" }
+        ]
+      }
     };
 
-    let currentKey = 'idle';
-    let isOverlayOpen = false;
-    let ignoreUntil = 0; // защита от мгновенного повторного открытия при закрытии
+    const params = new URLSearchParams(window.location.search);
+    const mascotKey = (params.get("m") || "niki").toLowerCase();
+    const baseFolder = `./${mascotKey}/`;
 
-    function playVideo(key) {
-      if (!videos[key]) return;
+    const badge = document.getElementById("mascotBadge");
+    const vidIdle = document.getElementById("vidIdle");
+    const vidAction = document.getElementById("vidAction");
+    const controls = document.getElementById("controls");
+    const errorBox = document.getElementById("errorBox");
 
-      Object.values(videos).forEach((v) => {
-        v.pause();
-        v.currentTime = 0;
-        v.classList.remove('active');
-      });
+    // Если маскот не прописан в MASCOTS, всё равно пробуем открыть папку с базовыми файлами
+    const config = MASCOTS[mascotKey] || {
+      title: mascotKey,
+      idle: "idle.mp4",
+      actions: [
+        { label: "Действие 1", file: "wave.mp4" },
+        { label: "Действие 2", file: "paper.mp4" }
+      ]
+    };
 
-      const nextVideo = videos[key];
-      currentKey = key;
-      nextVideo.classList.add('active');
-      nextVideo.play().catch(() => {});
+    document.title = `AR Маскот — ${config.title}`;
+    badge.textContent = config.title;
 
-      buttons.forEach((btn) => {
-        btn.classList.toggle('active', btn.dataset.target === key);
-      });
-    }
+    let isPlayingAction = false;
+    const buttons = [];
 
-    function openOverlay() {
-      if (isOverlayOpen || Date.now() < ignoreUntil) return;
-      isOverlayOpen = true;
-      overlay.classList.add('open');
-      playVideo('idle');
-    }
+    // Загружаем спокойную позу (0. IDLE)
+    vidIdle.src = baseFolder + config.idle;
+    vidIdle.load();
+    vidIdle.play().catch(() => {});
 
-    function closeOverlay() {
-      isOverlayOpen = false;
-      ignoreUntil = Date.now() + 2000; // 2 сек паузы, чтобы успеть убрать камеру от карточки
-      overlay.classList.remove('open');
-      Object.values(videos).forEach((v) => {
-        v.pause();
-        v.currentTime = 0;
-      });
-    }
-
-    // Автоматический возврат в "Начало" (1idle.mp4) после окончания роликов 2, 3, 4
-    ['hi', '67', 'colt'].forEach((key) => {
-      videos[key].addEventListener('ended', () => {
-        if (isOverlayOpen && currentKey === key) {
-          playVideo('idle');
-        }
-      });
+    vidIdle.addEventListener("error", () => {
+      errorBox.style.display = "block";
+      errorBox.innerHTML = `Не найден файл:<br><b>${baseFolder + config.idle}</b><br><br>Проверь, что папка <b>${mascotKey}</b> загружена на GitHub.`;
     });
 
-    buttons.forEach((btn) => {
-      btn.addEventListener('click', () => {
-        playVideo(btn.dataset.target);
-      });
+    function setButtonsDisabled(state) {
+      buttons.forEach(btn => btn.disabled = state);
+    }
+
+    function returnToIdle() {
+      vidAction.classList.remove("active");
+      vidIdle.classList.add("active");
+      vidAction.pause();
+      vidAction.currentTime = 0;
+      vidIdle.play().catch(() => {});
+      isPlayingAction = false;
+      setButtonsDisabled(false);
+    }
+
+    vidAction.addEventListener("ended", returnToIdle);
+    vidAction.addEventListener("error", returnToIdle);
+
+    function playAction(filename) {
+      if (isPlayingAction) return;
+      isPlayingAction = true;
+      setButtonsDisabled(true);
+
+      vidAction.src = baseFolder + filename;
+      vidAction.currentTime = 0;
+
+      vidAction.oncanplay = () => {
+        vidAction.oncanplay = null;
+        vidAction.classList.add("active");
+        vidIdle.classList.remove("active");
+        vidAction.play().catch(returnToIdle);
+      };
+
+      vidAction.load();
+    }
+
+    // Создаём кнопки действий
+    config.actions.forEach(action => {
+      const btn = document.createElement("button");
+      btn.textContent = action.label;
+      btn.addEventListener("click", () => playAction(action.file));
+      controls.appendChild(btn);
+      buttons.push(btn);
     });
-
-    closeBtn.addEventListener('click', closeOverlay);
-
-    // Открытие на полный экран при наведении на карточку
-    target.addEventListener('targetFound', openOverlay);
   </script>
 </body>
 </html>
