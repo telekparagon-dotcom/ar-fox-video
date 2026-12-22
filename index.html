@@ -125,35 +125,25 @@
     <video id="vidAction" muted playsinline preload="auto"></video>
   </div>
 
-  <div class="controls" id="controls">
-    <!-- Кнопки генерируются автоматически из конфига -->
-  </div>
+  <div class="controls" id="controls"></div>
 
   <div class="error-box" id="errorBox"></div>
 
   <script>
     // Настройки маскотов: ключ = название папки на GitHub
     const MASCOTS = {
-      niki: {
+      "231226_niki": {
         title: "Ники",
-        idle: "idle.mp4",
+        idle: "idle_clean.mp4",
         actions: [
-          { label: "Привет", file: "wave.mp4" },
-          { label: "Показать лист", file: "paper.mp4" }
-        ]
-      },
-      fox: {
-        title: "Лис",
-        idle: "idle.mp4",
-        actions: [
-          { label: "Привет", file: "wave.mp4" },
-          { label: "Жест 2", file: "paper.mp4" }
+          { label: "Привет", file: "wave_clean.mp4" },
+          { label: "Показать лист", file: "paper_clean.mp4" }
         ]
       }
     };
 
     const params = new URLSearchParams(window.location.search);
-    const mascotKey = (params.get("m") || "niki").toLowerCase();
+    const mascotKey = params.get("m") || "231226_niki";
     const baseFolder = `./${mascotKey}/`;
 
     const badge = document.getElementById("mascotBadge");
@@ -162,13 +152,12 @@
     const controls = document.getElementById("controls");
     const errorBox = document.getElementById("errorBox");
 
-    // Если маскот не прописан в MASCOTS, всё равно пробуем открыть папку с базовыми файлами
     const config = MASCOTS[mascotKey] || {
       title: mascotKey,
-      idle: "idle.mp4",
+      idle: "idle_clean.mp4",
       actions: [
-        { label: "Действие 1", file: "wave.mp4" },
-        { label: "Действие 2", file: "paper.mp4" }
+        { label: "Действие 1", file: "wave_clean.mp4" },
+        { label: "Действие 2", file: "paper_clean.mp4" }
       ]
     };
 
@@ -178,7 +167,6 @@
     let isPlayingAction = false;
     const buttons = [];
 
-    // Загружаем спокойную позу (0. IDLE)
     vidIdle.src = baseFolder + config.idle;
     vidIdle.load();
     vidIdle.play().catch(() => {});
@@ -223,7 +211,6 @@
       vidAction.load();
     }
 
-    // Создаём кнопки действий
     config.actions.forEach(action => {
       const btn = document.createElement("button");
       btn.textContent = action.label;
